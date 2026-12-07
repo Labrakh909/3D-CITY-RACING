@@ -1,0 +1,316 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D CITY RACING</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101827;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:absolute;top:15px;left:18px;pointer-events:none}
+#hud h1{color:#00eaff;text-shadow:0 0 12px #00eaff;font-size:23px}
+#score{font-size:19px;font-weight:bold}
+#help{position:absolute;right:18px;top:20px;text-align:right;line-height:1.8}
+#menu{position:absolute;inset:0;background:#06101ceF;display:flex;align-items:center;justify-content:center;text-align:center;padding:15px}
+.panel{width:min(480px,100%)}
+.panel h2{color:#00eaff;font-size:34px}
+.panel p{color:#ddd}
+.cars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}
+.carChoice{border:2px solid #334155;border-radius:12px;padding:12px 5px;background:#172438;color:white;cursor:pointer}
+.carChoice.active{border-color:#00eaff;background:#123b50}
+.carIcon{font-size:35px;display:block;margin-bottom:8px}
+button{border:0;border-radius:12px;padding:14px 28px;background:#00dfff;color:#001018;font-weight:bold;font-size:17px;cursor:pointer}
+#message{font-size:13px;color:#aab}
+#touch{position:absolute;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 20px;pointer-events:none}
+.touchbtn{pointer-events:auto;width:60px;height:60px;border-radius:50%;padding:0;font-size:26px;background:#00dfffcc;touch-action:none}
+@media(max-width:500px){.panel h2{font-size:27px}.cars{gap:6px}.carChoice{font-size:12px}}
+</style>
+</head>
+<body>
+
+<div id="hud">
+<h1>3D CITY RACING</h1>
+<div id="score">SCORE: 0</div>
+</div>
+<div id="help">← → MOVE<br>↑ ACCELERATE</div>
+
+<div id="touch">
+<div>
+<button class="touchbtn" id="left">←</button>
+<button class="touchbtn" id="right">→</button>
+</div>
+<button class="touchbtn" id="up">↑</button>
+</div>
+
+<div id="menu">
+<div class="panel">
+<h2 id="heading">🏎️ CAR GARAGE</h2>
+<p id="description">Choose your favorite car!</p>
+<div class="cars" id="cars">
+<div class="carChoice active" data-color="0xe11d48">
+<span class="carIcon">🚗</span>RED CAR
+</div>
+<div class="carChoice" data-color="0x2563eb">
+<span class="carIcon">🚙</span>BLUE CAR
+</div>
+<div class="carChoice" data-color="0xffffff">
+<span class="carIcon">🏎️</span>WHITE CAR
+</div>
+<div class="carChoice" data-color="0x16a34a">
+<span class="carIcon">🚘</span>GREEN CAR
+</div>
+<div class="carChoice" data-color="0xfacc15">
+<span class="carIcon">🏎️</span>GOLD CAR
+</div>
+</div>
+<button id="start">START RACING</button>
+<p id="message">Select a car and start your race!</p>
+</div>
+</div>
+
+<script>
+function loadThree(urls,i=0){
+ if(i>=urls.length){
+ document.getElementById("message").textContent="Internet connection required to load 3D.";
+ return;
+ }
+ let s=document.createElement("script");
+ s.src=urls[i];
+ s.onload=initGame;
+ s.onerror=()=>loadThree(urls,i+1);
+ document.head.appendChild(s);
+}
+loadThree([
+"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",
+"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js",
+"https://unpkg.com/three@0.160.0/build/three.min.js"
+]);
+
+function initGame(){
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x8ac9ef);
+scene.fog=new THREE.Fog(0x8ac9ef,40,170);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
+camera.position.set(0,7,12);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.insertBefore(renderer.domElement,document.body.firstChild);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x555566,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-15,25,15);
+scene.add(sun);
+
+const mat=c=>new THREE.MeshStandardMaterial({color:c});
+
+const ground=new THREE.Mesh(
+new THREE.PlaneGeometry(250,350),mat(0x397a43));
+ground.rotation.x=-Math.PI/2;
+ground.position.set(0,-.12,-100);
+scene.add(ground);
+
+const road=new THREE.Mesh(
+new THREE.PlaneGeometry(14,350),mat(0x292d35));
+road.rotation.x=-Math.PI/2;
+road.position.set(0,0,-100);
+scene.add(road);
+
+for(const x of [-7,7]){
+let edge=new THREE.Mesh(
+new THREE.BoxGeometry(.3,.2,350),mat(0xffffff));
+edge.position.set(x,.1,-100);
+scene.add(edge);
+}
+
+const marks=[];
+for(let z=10;z>-200;z-=9){
+for(const x of [-2.3,2.3]){
+let m=new THREE.Mesh(
+new THREE.BoxGeometry(.12,.035,4),mat(0xffffff));
+m.position.set(x,.04,z);
+scene.add(m);
+marks.push(m);
+}
+}
+
+const buildings=[];
+const colors=[0x64748b,0x475569,0x94a3b8,0x334155,0xb6a58a];
+
+for(let i=0;i<55;i++){
+for(const side of [-1,1]){
+let h=7+Math.random()*17;
+let b=new THREE.Mesh(
+new THREE.BoxGeometry(4+Math.random()*3,h,5+Math.random()*5),
+mat(colors[i%colors.length]));
+b.position.set(side*(11+Math.random()*5),h/2,-i*7);
+scene.add(b);
+buildings.push(b);
+}
+}
+
+function makeCar(color){
+let g=new THREE.Group();
+let body=new THREE.Mesh(
+new THREE.BoxGeometry(1.8,.65,3.3),mat(color));
+body.position.y=.85;
+g.add(body);
+
+let cabin=new THREE.Mesh(
+new THREE.BoxGeometry(1.4,.75,1.65),mat(0x18334c));
+cabin.position.set(0,1.48,-.15);
+g.add(cabin);
+
+for(let x of [-1,1]){
+for(let z of [-1,1]){
+let w=new THREE.Mesh(
+new THREE.CylinderGeometry(.38,.38,.25,20),mat(0x111111));
+w.rotation.z=Math.PI/2;
+w.position.set(x,.48,z);
+g.add(w);
+}
+}
+return g;
+}
+
+let selectedColor=0xe11d48;
+let player=makeCar(selectedColor);
+player.position.set(0,0,4);
+scene.add(player);
+
+document.querySelectorAll(".carChoice").forEach(el=>{
+el.addEventListener("click",()=>{
+document.querySelectorAll(".carChoice").forEach(c=>c.classList.remove("active"));
+el.classList.add("active");
+selectedColor=parseInt(el.dataset.color);
+scene.remove(player);
+player=makeCar(selectedColor);
+player.position.set(0,0,4);
+scene.add(player);
+});
+});
+
+const obstacles=[];
+for(let i=0;i<9;i++){
+let o=makeCar([0xfacc15,0x2563eb,0xffffff][i%3]);
+o.position.set([-4.6,0,4.6][Math.floor(Math.random()*3)],0,-25-i*19);
+scene.add(o);
+obstacles.push(o);
+}
+
+let running=false,score=0,lane=0;
+let left=false,right=false,up=false;
+let speed=.65;
+
+function control(id,fn){
+let el=document.getElementById(id);
+el.addEventListener("pointerdown",e=>{e.preventDefault();fn(true)});
+el.addEventListener("pointerup",()=>fn(false));
+el.addEventListener("pointercancel",()=>fn(false));
+el.addEventListener("pointerleave",()=>fn(false));
+}
+control("left",v=>left=v);
+control("right",v=>right=v);
+control("up",v=>up=v);
+
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft"||e.key==="a")left=true;
+if(e.key==="ArrowRight"||e.key==="d")right=true;
+if(e.key==="ArrowUp"||e.key==="w")up=true;
+});
+document.addEventListener("keyup",e=>{
+if(e.key==="ArrowLeft"||e.key==="a")left=false;
+if(e.key==="ArrowRight"||e.key==="d")right=false;
+if(e.key==="ArrowUp"||e.key==="w")up=false;
+});
+
+function endGame(){
+running=false;
+document.getElementById("heading").textContent="GAME OVER!";
+document.getElementById("description").textContent="Your score: "+score;
+document.getElementById("cars").style.display="none";
+document.getElementById("start").textContent="PLAY AGAIN";
+document.getElementById("message").textContent="Try again and beat your score!";
+document.getElementById("menu").style.display="flex";
+}
+
+function startGame(){
+score=0;lane=0;speed=.65;
+player.position.x=0;
+obstacles.forEach((o,i)=>{
+o.position.z=-25-i*19;
+o.position.x=[-4.6,0,4.6][Math.floor(Math.random()*3)];
+});
+document.getElementById("score").textContent="SCORE: 0";
+document.getElementById("heading").textContent="CAR GARAGE";
+document.getElementById("description").textContent="Choose your favorite car!";
+document.getElementById("cars").style.display="grid";
+document.getElementById("start").textContent="START RACING";
+document.getElementById("menu").style.display="none";
+running=true;
+}
+
+document.getElementById("start").onclick=()=>{
+if(!running)startGame();
+};
+
+const clock=new THREE.Clock();
+
+function animate(){
+requestAnimationFrame(animate);
+let dt=Math.min(clock.getDelta(),.05);
+
+if(running){
+if(left)lane-=dt*6;
+if(right)lane+=dt*6;
+lane=Math.max(-4.6,Math.min(4.6,lane));
+player.position.x+=(lane-player.position.x)*Math.min(1,dt*8);
+
+speed=up?1.15:.65;
+let move=speed*60*dt;
+
+marks.forEach(m=>{
+m.position.z+=move;
+if(m.position.z>12)m.position.z-=210;
+});
+
+buildings.forEach(b=>{
+b.position.z+=move;
+if(b.position.z>15)b.position.z-=390;
+});
+
+for(let o of obstacles){
+o.position.z+=move;
+if(o.position.z>12){
+o.position.z=-170;
+o.position.x=[-4.6,0,4.6][Math.floor(Math.random()*3)];
+score+=10;
+document.getElementById("score").textContent="SCORE: "+score;
+}
+if(Math.abs(o.position.z-player.position.z)<2.2&&
+Math.abs(o.position.x-player.position.x)<1.5){
+endGame();
+break;
+}
+}
+}
+camera.position.x+=(player.position.x*.3-camera.position.x)*.06;
+camera.lookAt(player.position.x*.3,1,-5);
+renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+}
+</script>
+</body>
+</html>
